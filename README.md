@@ -30,8 +30,9 @@
 ---
 
 ## Integrazione di Rete
-- **WebSocket Gateway**: `ws://mar-gateway:8765` (oppure `ws://localhost:8765`)
-- **Video Feed**: `http://mar-vision-service:8080/stream/left`
+- **Field Ground Station (Modalità da Campo Consigliata)**: `ws://192.168.42.1:8765` (hotspot Wi-Fi o Ethernet generato da `mar-ground-station`, con radio LoRa 868 MHz come link primario e fallback trasparente su IP)
+- **Direct Robot WebSocket Gateway (LAN / Tailscale)**: `ws://mar-gateway:8765` (oppure `ws://100.72.15.72:30765`)
+- **Video Feed**: `http://mar-vision-service:8080/stream/left` (attivo quando raggiungibile via IP)
 
 ---
 
