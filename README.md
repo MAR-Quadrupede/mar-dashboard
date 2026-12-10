@@ -1,52 +1,103 @@
 # Microservizio: `mar-dashboard`
 
-**Web Operator Dashboard & Real-Time Telemetry Interface (Next.js 14)**  
-*Parte dell'architettura a microservizi M.A.R. (Multi-legged Autonomous Robot)*
+**Console web operatore** (Next.js 14): video stereo, radar LiDAR, fusion panel, teleoperazione e E-STOP.
+
+Specifica di sistema (WS, MQTT, lock, auth): [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §5.7 §11 §15.  
+Accessi: [`../CREDENTIALS.md`](../CREDENTIALS.md).
 
 ---
 
-## Ruolo nell'Architettura a Microservizi
+## Ruolo
 
-`mar-dashboard` è l'interfaccia utente grafica dedicata all'operatore per la supervisione, il monitoraggio della telemetria e la teleoperazione remota del quadrupede:
-1. **Visualizzazione Streaming Video 3D**:
-   - Riceve e visualizza il feed video MJPEG stereo ad alta risoluzione erogato da `mar-vision-service` (`http://<IP_RPI>:8080/stream/left` o `/stream/depth`).
-2. **Radar Perimetrale 2D (LiDAR)**:
-   - Disegna la scansione polare a 360° ricevuta via WebSocket da `mar-gateway` (originata da `mar-lidar-service`).
-3. **Telemetria Hardware in Tempo Reale**:
-   - Indicatori grafici per tensione della batteria (BMS), assorbimento di corrente, assetto roll/pitch (orizzonte artificiale) e stato delle zampe provenienti da `mar-firmware` via `mar-serial-bridge`.
-4. **Teleoperazione Manuale & Emergency Stop**:
-   - Joystick virtuale di controllo per override manuale.
-   - Selettore andature (*Trot, Crawl, Stand, Sit*).
-   - Pulsante rosso di **Arresto d'Emergenza (E-Stop)** prioritario collegato al topic di sicurezza `mar/safety/estop`.
+1. Mostra stream MJPEG (proxy `/api/video/{left|right}` verso `mar-vision-service` su **8443** / NodePort **30080**).
+2. Consuma telemetria live dal WebSocket di `mar-gateway` (`hooks/useGatewayLive.ts`).
+3. Gestisce autenticazione **JWT** locale (Prisma + Postgres) e **control lock** (TTL heartbeat **35 s**).
+4. Invia comandi di moto / E-STOP sul WebSocket (`MOTION_CMD`, `ESTOP`).
+5. `POST /api/rover/command` registra audit su DB e **non** muove i motori da solo.
+6. Espone settings e gestione utenti (admin).
 
 ---
 
-## Stack Tecnologico
-- **Framework**: Next.js 14 (App Router), React 18, TypeScript
-- **Styling**: Tailwind CSS, Lucide React Icons
-- **State Management**: Zustand
-- **Database & Auth**: Prisma ORM, JWT, bcryptjs
+## Stack
+
+- Next.js 14 (App Router), React, TypeScript, Tailwind
+- Prisma + PostgreSQL
+- JWT / bcrypt
 
 ---
 
-## Integrazione di Rete
-- **Field Ground Station (Modalità da Campo Consigliata)**: `ws://192.168.42.1:8765` (hotspot Wi-Fi o Ethernet generato da `mar-ground-station`, con radio LoRa 868 MHz come link primario e fallback trasparente su IP)
-- **Direct Robot WebSocket Gateway (LAN / Tailscale)**: `ws://mar-gateway:8765` (oppure `ws://100.72.15.72:30765`)
-- **Video Feed**: `http://mar-vision-service:8080/stream/left` (attivo quando raggiungibile via IP)
+## Pagine e componenti
+
+| Area | Path / componenti |
+| :--- | :--- |
+| Cockpit | `app/page.tsx` — camera, radar, movement, fusion, thought, telemetry |
+| Settings | `app/settings` — URL gateway/video, utenti, lock admin |
+| Auth | `AuthScreen`, `/api/auth/login`, `/api/auth/me` |
+| Live | `useGatewayLive` — WS + opzionale Web Serial LoRa |
+| UI | `Navbar`, `CameraView`, `LidarRadar`, `FusionPanel`, `MovementPanel`, `LineOfThoughtPanel`, `SensorsTelemetryPanel` |
 
 ---
 
-## Setup e Avvio Rapido
+## Connessioni
 
-### Con Docker Compose (Consigliato)
-```bash
-docker compose up -d mar-dashboard
+| Canale | Endpoint tipico |
+| :--- | :--- |
+| Ground Station (campo) | `ws://192.168.42.1:8765` — LoRa primary sul lato GS |
+| Rover diretto (LAN/Tailscale) | `ws://<host>:30765` → gateway 8765 |
+| Tunnel | `wss://mar-gateway.gianlucamorello.it` |
+| Video | `/api/video/left` · `/api/video/right` (proxy server-side) |
+
+Messaggi WS verso il gateway:
+
+```json
+{"type":"MOTION_CMD","data":{"cmd":"FORWARD","param":"50"}}
+{"type":"ESTOP"}
+{"type":"PING"}
 ```
 
-### In Locale per Sviluppo
+Il controllo manuale richiede lock acquisito **oppure** bypass LoRa attivo lato client (`isLoraActive`), come da logica UI.
+
+---
+
+## Autenticazione e control lock
+
+### JWT dashboard
+
+- `POST /api/auth/login` → `{ token, user }`
+- Bootstrap: se DB utenti vuoto, il codice può creare un admin locale (vedi `app/api/auth/login/route.ts`)
+- Piano distinto da Authelia SSO (`mar-auth-proxy`)
+
+### Control lock
+
+| Voce | Valore |
+| :--- | :--- |
+| TTL | 35 s senza heartbeat |
+| Heartbeat UI | ~10 s |
+| API | `GET/POST/DELETE /api/control-lock` |
+| Azioni POST | acquire, `heartbeat`, `release` (+ `force` admin) |
+| Negato | `403 CONTROL_LOCK_DENIED` |
+
+Altre API: `/api/rover/status`, `/api/rover/video`, `/api/rover/thought`, `/api/settings`, `/api/users`.
+
+---
+
+## Avvio
+
 ```bash
+# Compose
+docker compose up -d mar-dashboard
+
+# Dev locale
 npm install
 npx prisma generate
-npm run dev
+npm run dev   # http://localhost:3000
 ```
-La dashboard sarà accessibile all'indirizzo `http://localhost:3000`.
+
+K8s: Service NodePort **30000** → 3000. Dietro Authelia quando esposto pubblicamente.
+
+### Verifica
+
+1. Login OK.
+2. WS live: badge MQTT / telemetria FSM e LiDAR.
+3. Acquisire lock → `FORWARD` / `STOP` / `ESTOP`.
+4. Stream `/api/video/left` non vuoto (vision up).
