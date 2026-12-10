@@ -11,11 +11,14 @@ export type LiveLinkState = "connecting" | "live" | "reconnecting" | "offline" |
 
 function resolveGatewayWsUrl(configured?: string | null): string {
   if (typeof window === "undefined") {
-    return configured || "ws://127.0.0.1:30765";
+    return configured || "ws://127.0.0.1:8765";
   }
 
   const host = window.location.hostname || "127.0.0.1";
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  // Dashboard NodePort 30000 → gateway NodePort 30765; otherwise process port 8765 (compose/local)
+  const pagePort = window.location.port;
+  const autoPort = pagePort === "30000" ? "30765" : "8765";
 
   // When hosted on Cloudflare Tunnel remote domain (gianlucamorello.it)
   if (host.includes("gianlucamorello.it")) {
@@ -24,20 +27,20 @@ function resolveGatewayWsUrl(configured?: string | null): string {
 
   if (configured && configured.trim()) {
     const raw = configured.trim();
-    // Rewrite localhost / placeholder / stale Tailscale IPs to the host in the address bar
+    // Rewrite placeholders / loopback / stale Tailscale to the host in the address bar.
+    // Do NOT rewrite an explicit :8765 or :30765 — those are intentional.
     if (
       raw.includes("auto") ||
       raw.includes("localhost") ||
       raw.includes("127.0.0.1") ||
-      raw.includes("100.77.") ||
-      raw.includes(":8765")
+      raw.includes("100.77.")
     ) {
-      return `${protocol}//${host}:30765`;
+      return `${protocol}//${host}:${autoPort}`;
     }
     return raw.replace(/^http/, "ws");
   }
 
-  return `${protocol}//${host}:30765`;
+  return `${protocol}//${host}:${autoPort}`;
 }
 
 function formatTime(ts?: number): string {
@@ -250,6 +253,30 @@ export function useGatewayLive(enabled: boolean, configuredWsUrl?: string | null
 
       if (topic === "mar/slam/map") {
         setSlamMap(payload);
+        return;
+      }
+
+      if (topic === "mar/groundstation/telemetry") {
+        const rover = payload?.rover || {};
+        const imu = rover.imu || {};
+        const lidar = rover.lidar || {};
+        const batt = rover.battery || {};
+        const fsm = rover.fsm || {};
+        setTelemetry((prev) => {
+          const frontM = Number(lidar.front_distance_m ?? 0);
+          const next = {
+            ...prev,
+            rollDegrees: Number(imu.roll ?? prev.rollDegrees) || 0,
+            pitchDegrees: Number(imu.pitch ?? prev.pitchDegrees) || 0,
+            frontDistanceMeters: frontM > 0 ? frontM : prev.frontDistanceMeters,
+            batteryVoltage: Number(batt.voltage ?? prev.batteryVoltage) || prev.batteryVoltage,
+            fsmState: (fsm.state || prev.fsmState) as RoverTelemetry["fsmState"],
+            connectivity: "online" as const,
+            updatedAt: nowIso
+          };
+          telemRef.current = next;
+          return next;
+        });
         return;
       }
 
@@ -668,6 +695,16 @@ export function useGatewayLive(enabled: boolean, configuredWsUrl?: string | null
     return loraSent || wsSent;
   }, [sendJson, lora.isConnected, lora.sendFrame]);
 
+  const sendResume = useCallback(() => {
+    let loraSent = false;
+    if (lora.isConnected) {
+      lora.sendFrame("CMD:RESUME");
+      loraSent = true;
+    }
+    const wsSent = sendJson({ type: "RESUME", reason: "DASHBOARD_OPERATOR" });
+    return loraSent || wsSent;
+  }, [sendJson, lora.isConnected, lora.sendFrame]);
+
   useEffect(() => {
     disposed.current = false;
     if (!enabled) {
@@ -713,7 +750,7 @@ export function useGatewayLive(enabled: boolean, configuredWsUrl?: string | null
             }
             return;
           }
-          applyPacket(topic, packet.payload);
+          applyPacket(topic, packet.payload ?? packet.data);
         } catch {
           // ignore malformed
         }
@@ -776,6 +813,7 @@ export function useGatewayLive(enabled: boolean, configuredWsUrl?: string | null
     lastTopicAt,
     sendMotion,
     sendEstop,
+    sendResume,
     wsUrl: typeof window !== "undefined" ? resolveGatewayWsUrl(configuredWsUrl) : ""
   };
 }

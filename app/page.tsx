@@ -180,6 +180,7 @@ export default function DashboardPage() {
               onSendCommand={handleSendCommand}
               onAcquireLock={handleAcquireLock}
               onEstop={() => live.sendEstop()}
+              onResume={() => live.sendResume()}
               transportMode={live.transportMode}
             />
             <FusionPanel fusion={live.fusion} hardware={live.hardware} />

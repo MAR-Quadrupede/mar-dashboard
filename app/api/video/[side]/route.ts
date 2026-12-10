@@ -11,10 +11,11 @@ export async function GET(
   const side = isRight ? "right" : "left";
   const path = isSnapshot ? `snapshot_${side}.jpg` : `stream_${side}.mjpg`;
 
-  // Connect to vision-service via Kubernetes internal DNS, fallback to localhost:30080
+  // K8s DNS → NodePort → compose/local process port
   const targets = [
     `http://mar-vision-service.mar-system.svc.cluster.local:8443/${path}`,
     `http://127.0.0.1:30080/${path}`,
+    `http://127.0.0.1:8443/${path}`,
     `http://localhost:8443/${path}`
   ];
 

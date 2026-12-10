@@ -8,9 +8,8 @@ import {
   RotateCw, 
   Square,
   Lock, 
-  ArrowUpLeft,
-  ArrowUpRight,
-  AlertTriangle
+  AlertTriangle,
+  Play
 } from "lucide-react";
 
 type Props = {
@@ -19,6 +18,7 @@ type Props = {
   onSendCommand: (command: string, speed?: number) => Promise<void>;
   onAcquireLock?: () => Promise<void>;
   onEstop?: () => void;
+  onResume?: () => void;
   transportMode?: "LORA" | "IP";
 };
 
@@ -28,11 +28,11 @@ export function MovementPanel({
   onSendCommand,
   onAcquireLock,
   onEstop,
+  onResume,
   transportMode = "IP"
 }: Props) {
   const [speed, setSpeed] = useState<number>(50);
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const [currentGait, setCurrentGait] = useState<string>("TROT");
 
   const send = useCallback(
     async (cmd: string, customSpeed?: number) => {
@@ -42,7 +42,7 @@ export function MovementPanel({
     [canControl, onSendCommand, speed]
   );
 
-  // Keyboard navigation
+  // Keyboard navigation — firmware verbs: FORWARD BACKWARD TURN_L TURN_R STOP (+ ESTOP/RESUME via buttons)
   useEffect(() => {
     if (!canControl) return;
 
@@ -63,20 +63,14 @@ export function MovementPanel({
           send("CMD:BACKWARD");
           break;
         case "a":
-          setActiveKey("a");
+        case "q":
+          setActiveKey(k);
           send("CMD:TURN_L");
           break;
         case "d":
-          setActiveKey("d");
-          send("CMD:TURN_R");
-          break;
-        case "q":
-          setActiveKey("q");
-          send("CMD:STRAFE_L");
-          break;
         case "e":
-          setActiveKey("e");
-          send("CMD:STRAFE_R");
+          setActiveKey(k);
+          send("CMD:TURN_R");
           break;
         case " ":
           setActiveKey("space");
@@ -99,17 +93,12 @@ export function MovementPanel({
     };
   }, [canControl, send]);
 
-  const handleGait = async (gait: string) => {
-    setCurrentGait(gait);
-    await send(`CMD:GAIT_${gait}`);
-  };
-
   return (
     <div className="panel">
       {/* Header */}
       <div className="panel-header">
         <div className="panel-title">
-          <span>CONTROLLO VETTORIALE & ANDATURA</span>
+          <span>CONTROLLO VETTORIALE</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {transportMode === "LORA" ? (
@@ -169,26 +158,7 @@ export function MovementPanel({
           </div>
         )}
 
-        {/* Gait Selector */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-            Andatura Cinematica
-          </div>
-          <div className="segmented-control">
-            {["STAND", "TROT", "WALK", "SIT"].map((g) => (
-              <button
-                key={g}
-                className={`segmented-btn ${currentGait === g ? "active" : ""}`}
-                onClick={() => handleGait(g)}
-                disabled={!canControl}
-              >
-                {g}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Tactical Directional Pad */}
+        {/* Tactical Directional Pad — supported firmware verbs only */}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
             Vettori di Spostamento
@@ -198,11 +168,11 @@ export function MovementPanel({
             {/* Row 1 */}
             <button
               className={`tac-pad-btn ${activeKey === "q" ? "active" : ""}`}
-              onClick={() => send("CMD:STRAFE_L")}
+              onClick={() => send("CMD:TURN_L")}
               disabled={!canControl}
-              title="Strafe Sinistra (Q)"
+              title="Ruota Sinistra (Q)"
             >
-              <ArrowUpLeft size={14} />
+              <RotateCcw size={14} />
               <span className="tac-pad-key">Q</span>
             </button>
 
@@ -218,11 +188,11 @@ export function MovementPanel({
 
             <button
               className={`tac-pad-btn ${activeKey === "e" ? "active" : ""}`}
-              onClick={() => send("CMD:STRAFE_R")}
+              onClick={() => send("CMD:TURN_R")}
               disabled={!canControl}
-              title="Strafe Destra (E)"
+              title="Ruota Destra (E)"
             >
-              <ArrowUpRight size={14} />
+              <RotateCw size={14} />
               <span className="tac-pad-key">E</span>
             </button>
 
@@ -338,18 +308,37 @@ export function MovementPanel({
           </div>
         </div>
 
-        {/* Immediate Hardware E-Stop */}
-        <button
-          className="estop-btn"
-          onClick={() => {
-            if (onEstop) onEstop();
-            send("CMD:ESTOP");
-          }}
-          title="ARRESTO DI EMERGENZA IMMEDIATO (E-STOP)"
-        >
-          <AlertTriangle size={15} />
-          <span>E-STOP ARRESTO IMMEDIATO</span>
-        </button>
+        {/* Immediate Hardware E-Stop + explicit RESUME (MOTION no longer auto-clears latch) */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
+          <button
+            className="estop-btn"
+            onClick={() => {
+              if (onEstop) onEstop();
+            }}
+            title="ARRESTO DI EMERGENZA IMMEDIATO (E-STOP)"
+          >
+            <AlertTriangle size={15} />
+            <span>E-STOP ARRESTO IMMEDIATO</span>
+          </button>
+          <button
+            className="btn btn-sm"
+            disabled={!canControl}
+            onClick={() => {
+              if (onResume) onResume();
+            }}
+            title="Sblocca latch ESTOP (mar/safety/resume)"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              width: "100%"
+            }}
+          >
+            <Play size={14} />
+            <span>RESUME — riprendi dopo E-STOP</span>
+          </button>
+        </div>
       </div>
     </div>
   );
