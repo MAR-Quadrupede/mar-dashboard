@@ -65,7 +65,6 @@ Il controllo manuale richiede lock acquisito **oppure** bypass LoRa attivo lato 
 
 - `POST /api/auth/login` → `{ token, user }`
 - Bootstrap: se DB utenti vuoto, il codice può creare un admin locale (vedi `app/api/auth/login/route.ts`)
-- Piano distinto da Authelia SSO (`mar-auth-proxy`)
 
 ### Control lock
 
@@ -93,7 +92,7 @@ npx prisma generate
 npm run dev   # http://localhost:3000
 ```
 
-K8s: Service NodePort **30000** → 3000. Dietro Authelia quando esposto pubblicamente.
+K8s: Service NodePort **30000** → 3000. In campo si accede dalla rete dell’hotspot via Ground Station.
 
 ### Verifica
 
