@@ -72,11 +72,7 @@ export function Navbar({
               liveLinkOk ? "online" : liveLinkLabel?.includes("SYNC") ? "warning" : "offline"
             }`}
           />
-          <span>M.A.R. MK-1</span>
-          <span style={{ color: "var(--text-dim)", fontWeight: 400 }}>|</span>
-          <span style={{ fontSize: 11, color: "var(--text-secondary)", fontWeight: 500 }}>
-            TELEOP COCKPIT
-          </span>
+          <span>M.A.R.</span>
         </div>
 
         {liveLinkLabel && (

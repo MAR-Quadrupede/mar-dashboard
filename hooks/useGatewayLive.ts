@@ -20,11 +20,6 @@ function resolveGatewayWsUrl(configured?: string | null): string {
   const pagePort = window.location.port;
   const autoPort = pagePort === "30000" ? "30765" : "8765";
 
-  // When hosted on Cloudflare Tunnel remote domain (gianlucamorello.it)
-  if (host.includes("gianlucamorello.it")) {
-    return `wss://mar-gateway.gianlucamorello.it`;
-  }
-
   if (configured && configured.trim()) {
     const raw = configured.trim();
     // Rewrite placeholders / loopback / stale Tailscale to the host in the address bar.

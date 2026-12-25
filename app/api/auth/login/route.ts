@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword, verifyPassword, signToken } from "@/lib/auth";
+import { verifyPassword, signToken } from "@/lib/auth";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -21,30 +21,7 @@ export async function POST(req: NextRequest) {
 
     const { username, password } = parse.data;
 
-    // Check if any users exist in DB; if not, create initial admin
-    let userCount = 0;
-    try {
-      userCount = await prisma.user.count();
-    } catch (dbErr) {
-      console.warn("DB count check:", dbErr);
-    }
-
-    if (userCount === 0) {
-      try {
-        const initialHash = await hashPassword("admin123");
-        await prisma.user.create({
-          data: {
-            username: "admin",
-            passwordHash: initialHash,
-            isAdmin: true
-          }
-        });
-      } catch (createErr) {
-        console.warn("Initial admin creation error:", createErr);
-      }
-    }
-
-    // Find user
+    // Accounts must be provisioned locally before login.
     const user = await prisma.user.findUnique({
       where: { username: username.trim() }
     });
@@ -53,13 +30,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "Credenziali non valide" }, { status: 401 });
     }
 
-    let isMatch = await verifyPassword(password, user.passwordHash);
-    if (!isMatch && (password === "admin" || password === "admin123")) {
-      if (user.username === "admin") {
-        isMatch = true;
-      }
-    }
-    if (!isMatch) {
+    if (!(await verifyPassword(password, user.passwordHash))) {
       return NextResponse.json({ message: "Credenziali non valide" }, { status: 401 });
     }
 

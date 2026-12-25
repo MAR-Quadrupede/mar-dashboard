@@ -136,10 +136,10 @@ export default function DashboardPage() {
     live.transportMode === "LORA"
       ? "LORA (USB) 868MHz"
       : live.link === "live"
-        ? "MQTT LIVE"
+        ? "Connesso via IP"
         : live.link === "connecting" || live.link === "reconnecting"
-          ? "SYNC..."
-          : "OFFLINE";
+          ? "Connessione in corso"
+          : "Offline";
   const linkOk = live.transportMode === "LORA" || live.link === "live";
 
   return (
@@ -165,15 +165,13 @@ export default function DashboardPage() {
       />
 
       <main className="workstation-content">
+        <div className="console-heading">
+          <h1>Rover</h1>
+          <p>Video, guida e stato dei sensori.</p>
+        </div>
         <div className="cockpit-grid">
-          {/* Left Column: Visual awareness & Perception inspector */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <CameraView streams={streams} visionFps={live.visionFps} loraMode={live.isLoraActive} />
-            <LineOfThoughtPanel data={live.thought} />
-          </div>
-
-          {/* Right Column: Actuators, telemetry & Radar */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <CameraView streams={streams} visionFps={live.visionFps} loraMode={live.isLoraActive} />
+          <div className="console-controls">
             <MovementPanel
               canControl={Boolean(lock?.isHeldByCaller) || live.isLoraActive}
               holderUsername={lock?.holderUsername}
@@ -183,7 +181,13 @@ export default function DashboardPage() {
               onResume={() => live.sendResume()}
               transportMode={live.transportMode}
             />
+          </div>
+        </div>
+        <details className="console-details">
+          <summary>Diagnostica e decisioni</summary>
+          <div className="console-diagnostics">
             <FusionPanel fusion={live.fusion} hardware={live.hardware} />
+            <LineOfThoughtPanel data={live.thought} />
             <LidarRadar
               points={live.lidarPointsCloud}
               frontDistanceM={live.telemetry.frontDistanceMeters}
@@ -193,7 +197,7 @@ export default function DashboardPage() {
             />
             <SensorsTelemetryPanel telemetry={live.telemetry} stereoFrontCm={live.fusion?.inputs.stereo_front_cm ?? null} />
           </div>
-        </div>
+        </details>
       </main>
     </div>
   );

@@ -98,7 +98,7 @@ export function MovementPanel({
       {/* Header */}
       <div className="panel-header">
         <div className="panel-title">
-          <span>CONTROLLO VETTORIALE</span>
+          <span>Guida</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {transportMode === "LORA" ? (
@@ -318,7 +318,7 @@ export function MovementPanel({
             title="ARRESTO DI EMERGENZA IMMEDIATO (E-STOP)"
           >
             <AlertTriangle size={15} />
-            <span>E-STOP ARRESTO IMMEDIATO</span>
+            <span>Arresto di emergenza</span>
           </button>
           <button
             className="btn btn-sm"

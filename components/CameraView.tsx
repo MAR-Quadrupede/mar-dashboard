@@ -154,7 +154,7 @@ export function CameraView({ streams = [], visionFps = null, loraMode = false }:
       <div className="panel-header">
         <div className="panel-title">
           <Eye size={13} />
-          <span>FLUSSO OTTICO STEREOSCOPICO</span>
+          <span>Telecamera</span>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -298,7 +298,6 @@ export function CameraView({ streams = [], visionFps = null, loraMode = false }:
           }}
         >
           <span>{fpsText}</span>
-          <span>ROUTER: /api/video → PORT: 30080</span>
         </div>
       </div>
     </div>

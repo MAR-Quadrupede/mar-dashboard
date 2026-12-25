@@ -65,7 +65,7 @@ export function AuthScreen({ onLogin, loading, error }: Props) {
         <div className="panel-body" style={{ padding: 16 }}>
           <div style={{ marginBottom: 4 }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-main)", letterSpacing: "0.04em" }}>
-              M.A.R. MK-1 TELEOP
+              Accedi a M.A.R.
             </div>
             <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
               Accesso riservato alla console di teleoperazione
