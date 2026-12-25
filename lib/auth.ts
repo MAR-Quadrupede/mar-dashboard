@@ -1,8 +1,14 @@
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 
-const JWT_SECRET = process.env.JWT_SECRET || "m-a-r-secret-jwt-key-2026";
+function jwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.trim().length < 32) {
+    throw new Error("JWT_SECRET must be configured with a deployment-specific secret");
+  }
+  return secret;
+}
 
 export type AuthUser = {
   id: string;
@@ -17,14 +23,14 @@ export function signToken(user: AuthUser, expiresIn = "12h"): string {
       username: user.username,
       isAdmin: user.isAdmin
     },
-    JWT_SECRET,
-    { expiresIn: expiresIn as any }
+    jwtSecret(),
+    { algorithm: "HS256", expiresIn: expiresIn as any }
   );
 }
 
 export function verifyToken(token: string): AuthUser | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as {
+    const decoded = jwt.verify(token, jwtSecret(), { algorithms: ["HS256"] }) as {
       userId: string;
       username: string;
       isAdmin: boolean;

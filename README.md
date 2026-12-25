@@ -22,7 +22,9 @@ Accessi: [`../CREDENTIALS.md`](../CREDENTIALS.md).
 
 - Next.js 14 (App Router), React, TypeScript, Tailwind
 - Prisma + PostgreSQL
-- JWT / bcrypt
+- JWT (HS256) / bcrypt
+
+Configura `JWT_SECRET` nel secret del deployment prima di avviare il dashboard. Usa un valore casuale dedicato di almeno 32 caratteri. I valori di esempio e il vecchio fallback non sono accettati. Dopo una rotazione, le sessioni precedenti richiedono un nuovo accesso.
 
 ---
 
